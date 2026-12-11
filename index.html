@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>麵包限時 30 秒賽跑（電腦＋手機通用版）</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #1c1917;
+      --card: #292524;
+      --text: #fafaf9;
+      --muted: #a8a29e;
+      --accent: #f59e0b;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --info: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 18px;
+      font-size: 0.95rem;
+    }
+
+    .panel {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      transition: transform 0.06s ease, opacity 0.15s ease, filter 0.1s ease;
+    }
+
+    button:active:not(:disabled),
+    button.key-active:not(:disabled) {
+      transform: scale(0.95);
+      filter: brightness(1.12);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #292524;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #052e16;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text);
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #1c1917;
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 主畫面樣式 */
+    .host-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .room-badge {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: var(--accent);
+      background: rgba(245, 158, 11, 0.15);
+      padding: 6px 14px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .timer-box {
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--info);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 8px 18px;
+      border-radius: 12px;
+      display: inline-block;
+      margin-left: 10px;
+    }
+
+    .timer-box.urgent {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    .qr-box {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .lane {
+      background: #1c1917;
+      border-radius: 12px;
+      padding: 10px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .lane-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    .rank-pill {
+      display: inline-block;
+      min-width: 34px;
+      text-align: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent);
+      font-weight: 800;
+      margin-right: 6px;
+    }
+
+    .track {
+      position: relative;
+      height: 38px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(255, 255, 255, 0.04) 24px,
+        transparent 24px,
+        transparent 48px
+      );
+      border-radius: 8px;
+      border-right: 4px dashed var(--accent);
+      overflow: hidden;
+    }
+
+    .runner {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(0, -50%);
+      font-size: 1.65rem;
+      transition: left 0.1s linear;
+      white-space: nowrap;
+    }
+
+    /* 最終排行榜 */
+    .leaderboard {
+      margin-top: 16px;
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .leaderboard h3 {
+      margin: 0 0 12px;
+      color: var(--accent);
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    /* 麵包選擇器 */
+    .bread-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .bread-option {
+      background: #1c1917;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .bread-option.selected {
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.2);
+    }
+
+    .bread-emoji {
+      font-size: 1.6rem;
+      display: block;
+    }
+
+    .bread-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* 操作區（手機點擊＋電腦鍵盤通用） */
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .ctrl-btn {
+      height: 150px;
+      font-size: 1.35rem;
+      border-radius: 16px;
+      line-height: 1.4;
+    }
+
+    .kbd-hint {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    .status-text {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      min-height: 22px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🥐 麵包限時 30 秒賽跑</h1>
+    <div class="subtitle">手機點擊＆電腦鍵盤皆可操作・限時 30 秒衝向終點（目標 80 步）</div>
+
+    <!-- 角色模式選擇 -->
+    <div id="role-select" class="panel">
+      <div class="role-grid">
+        <div class="panel" style="margin:0;">
+          <h3>大螢幕 / 賽道主畫面</h3>
+          <p class="subtitle">建立賽道房間、顯示 QR Code、即時排名與 30 秒倒數。</p>
+          <button id="create-host-btn" class="btn-primary">建立賽道（主畫面）</button>
+        </div>
+        <div class="panel" style="margin:0;">
+          <h3>玩家操作端（手機 / 電腦）</h3>
+          <p class="subtitle">選擇麵包角色，用手機螢幕點擊或電腦鍵盤控制前進與後退。</p>
+          <button id="join-player-btn" class="btn-success">加入遊戲（玩家端）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主畫面視圖 -->
+    <div id="host-view" class="panel hidden">
+      <div class="host-header">
+        <div>
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <div style="font-size:0.85rem; color:var(--muted);">房間代碼</div>
+              <div id="host-room-code" class="room-badge">----</div>
+            </div>
+            <div>
+              <div style="font-size:0.85rem; color:var(--muted);">剩餘時間</div>
+              <div id="timer-display" class="timer-box">30.0s</div>
+            </div>
+          </div>
+
+          <div id="host-status" class="status-text">正在建立房間...</div>
+
+          <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="start-race-btn" class="btn-success" disabled>開始 30 秒比賽</button>
+            <button id="reset-race-btn" class="btn-primary">重置賽道</button>
+            <button id="back-from-host-btn" class="btn-ghost">返回選擇</button>
+          </div>
+        </div>
+
+        <div class="qr-box">
+          <div id="qrcode"></div>
+        </div>
+      </div>
+
+      <div id="leaderboard-box" class="leaderboard hidden"></div>
+      <div id="track-list" class="track-list"></div>
+    </div>
+
+    <!-- 玩家操作視圖（手機＋電腦通用） -->
+    <div id="player-view" class="panel hidden">
+      <div id="join-form">
+        <label for="room-input">房間代碼（4 碼）</label>
+        <input id="room-input" type="text" maxlength="4" placeholder="例如：B8K2" style="text-transform:uppercase;" />
+
+        <label for="nickname-input">你的暱稱</label>
+        <input id="nickname-input" type="text" maxlength="10" placeholder="例如：可頌超人" />
+
+        <div style="margin-bottom:8px;">選擇你的麵包角色：</div>
+        <div id="bread-picker" class="bread-grid"></div>
+
+        <button id="connect-btn" class="btn-success" style="width:100%;">加入賽道</button>
+        <button id="back-from-player-btn" class="btn-ghost" style="width:100%; margin-top:10px;">返回選擇</button>
+      </div>
+
+      <div id="controller-area" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:1.1rem;">
+          <strong id="player-identity">🥐 玩家</strong>
+          <span id="player-rank-badge" style="color:var(--accent); font-weight:800;">目前排名：--</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:6px; color:var(--muted);">
+          <span id="player-step-display">進度：0 / 80 步</span>
+          <span id="player-time-display">剩餘：30.0s</span>
+        </div>
+        <div id="controller-hint" class="status-text">等待主持人開始比賽...</div>
+
+        <div class="control-grid">
+          <button id="backward-btn" class="ctrl-btn btn-danger" disabled>
+            ⬅️ 後退<br />
+            <span style="font-size:0.85rem;">-1 步</span><br />
+            <span class="kbd-hint">電腦鍵盤：← 或 A</span>
+          </button>
+          <button id="forward-btn" class="ctrl-btn btn-success" disabled>
+            ⚡ 加速衝刺<br />
+            <span style="font-size:0.85rem;">+1 步（連點）</span><br />
+            <span class="kbd-hint">電腦鍵盤：空白鍵 / → / D</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOAL_STEPS = 80;
+    const RACE_DURATION_SEC = 30;
+    const PREFIX = "BREAD_RACE_2026_";
+
+    const BREADS = [
+      { emoji: "🥐", name: "可頌" },
+      { emoji: "🥖", name: "法棍" },
+      { emoji: "🍞", name: "吐司" },
+      { emoji: "🥯", name: "貝果" },
+      { emoji: "🥨", name: "蝴蝶餅" },
+      { emoji: "🥞", name: "鬆餅" },
+      { emoji: "🧇", name: "格子餅" },
+      { emoji: "🥪", name: "三明治" },
+      { emoji: "🫓", name: "烤餅" },
+      { emoji: "🧁", name: "杯子蛋糕" }
+    ];
+
+    let peer = null;
+    let selectedBread = BREADS[0].emoji;
+    let cleanupPlayerListeners = null;
+
+    // 渲染麵包選擇器
+    const breadPicker = document.getElementById("bread-picker");
+    BREADS.forEach((b, idx) => {
+      const div = document.createElement("div");
+      div.className = "bread-option" + (idx === 0 ? " selected" : "");
+      div.innerHTML = `<span class="bread-emoji">${b.emoji}</span><span class="bread-label">${b.name}</span>`;
+      div.addEventListener("click", () => {
+        document.querySelectorAll(".bread-option").forEach((el) => el.classList.remove("selected"));
+        div.classList.add("selected");
+        selectedBread = b.emoji;
+      });
+      breadPicker.appendChild(div);
+    });
+
+    // 畫面切換
+    const roleSelect = document.getElementById("role-select");
+    const hostView = document.getElementById("host-view");
+    const playerView = document.getElementById("player-view");
+
+    function showView(viewEl) {
+      roleSelect.classList.add("hidden");
+      hostView.classList.add("hidden");
+      playerView.classList.add("hidden");
+      viewEl.classList.remove("hidden");
+    }
+
+    // 掃 QR Code 自動帶入房間代碼
+    const urlParams = new URLSearchParams(window.location.search);
+    const presetRoom = urlParams.get("room");
+    if (presetRoom) {
+      showView(playerView);
+      document.getElementById("room-input").value = presetRoom.toUpperCase();
+    }
+
+    document.getElementById("back-from-host-btn").addEventListener("click", () => {
+      if (peer) peer.destroy();
+      showView(roleSelect);
+    });
+
+    document.getElementById("back-from-player-btn").addEventListener("click", () => {
+      if (cleanupPlayerListeners) cleanupPlayerListeners();
+      if (peer) peer.destroy();
+      showView(roleSelect);
+    });
+
+    // ==========================================
+    // 主畫面邏輯
+    // ==========================================
+    document.getElementById("create-host-btn").addEventListener("click", () => {
+      showView(hostView);
+      initHost();
+    });
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function initHost() {
+      if (peer) peer.destroy();
+
+      const roomCode = generateRoomCode();
+      const peerId = PREFIX + roomCode;
+      const players = new Map();
+      let raceState = "WAITING"; // WAITING | RACING | FINISHED
+      let raceStartTime = 0;
+      let timerInterval = null;
+
+      const timerDisplay = document.getElementById("timer-display");
+      const leaderboardBox = document.getElementById("leaderboard-box");
+
+      document.getElementById("host-room-code").textContent = roomCode;
+      document.getElementById("host-status").textContent = "正在初始化房間...";
+      document.getElementById("start-race-btn").disabled = true;
+      timerDisplay.textContent = `${RACE_DURATION_SEC.toFixed(1)}s`;
+      timerDisplay.classList.remove("urgent");
+      leaderboardBox.classList.add("hidden");
+
+      const qrContainer = document.getElementById("qrcode");
+      qrContainer.innerHTML = "";
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      new QRCode(qrContainer, {
+        text: joinUrl,
+        width: 115,
+        height: 115
+      });
+
+      function getSortedPlayers() {
+        return Array.from(players.values()).sort((a, b) => {
+          if (a.finishedAt !== null && b.finishedAt !== null) {
+            return a.finishedAt - b.finishedAt;
+          }
+          if (a.finishedAt !== null) return -1;
+          if (b.finishedAt !== null) return 1;
+          return b.steps - a.steps;
+        });
+      }
+
+      function broadcast(msg) {
+        players.forEach((p) => {
+          if (p.conn && p.conn.open) {
+            p.conn.send(msg);
+          }
+        });
+      }
+
+      function renderLanesAndRanks() {
+        const trackList = document.getElementById("track-list");
+        trackList.innerHTML = "";
+
+        const sorted = getSortedPlayers();
+        document.getElementById("start-race-btn").disabled = !(raceState === "WAITING" && players.size > 0);
+
+        sorted.forEach((p, idx) => {
+          const rank = idx + 1;
+          const pct = Math.min(100, Math.max(0, Math.round((p.steps / GOAL_STEPS) * 100)));
+          const finishText = p.finishedAt !== null ? `🏁 完賽（${p.finishedAt.toFixed(2)}s）` : "";
+
+          const lane = document.createElement("div");
+          lane.className = "lane";
+          lane.innerHTML = `
+            <div class="lane-top">
+              <span>
+                <span class="rank-pill">#${rank}</span>
+                <strong>${p.bread} ${escapeHtml(p.name)}</strong> ${finishText}
+              </span>
+              <span>${p.steps} / ${GOAL_STEPS} 步（${pct}%）</span>
+            </div>
+            <div class="track">
+              <div class="runner" style="left: calc(${pct}% - 30px);">${p.bread}</div>
+            </div>
+          `;
+          trackList.appendChild(lane);
+
+          if (p.conn && p.conn.open) {
+            p.conn.send({
+              type: "SYNC_STATUS",
+              steps: p.steps,
+              rank,
+              total: sorted.length,
+              finished: p.finishedAt !== null
+            });
+          }
+        });
+      }
+
+      function finishRace(reasonText) {
+        if (raceState === "FINISHED") return;
+        raceState = "FINISHED";
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+
+        document.getElementById("host-status").textContent = reasonText;
+        renderLanesAndRanks();
+
+        const sorted = getSortedPlayers();
+        leaderboardBox.classList.remove("hidden");
+        let rowsHtml = `<h3>🏆 30 秒麵包賽跑最終排行榜</h3>`;
+        sorted.forEach((p, idx) => {
+          const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+          const record = p.finishedAt !== null
+            ? `完賽（${p.finishedAt.toFixed(2)} 秒）`
+            : `未完賽（${p.steps} / ${GOAL_STEPS} 步）`;
+          rowsHtml += `
+            <div class="lb-row">
+              <span><strong>${medal}</strong> ${p.bread} ${escapeHtml(p.name)}</span>
+              <span>${record}</span>
+            </div>
+          `;
+        });
+        leaderboardBox.innerHTML = rowsHtml;
+
+        broadcast({ type: "RACE_OVER" });
+      }
+
+      peer = new Peer(peerId);
+
+      peer.on("open", () => {
+        document.getElementById("host-status").textContent = `房間已開啟！掃描 QR Code 或輸入代碼「${roomCode}」加入`;
+        renderLanesAndRanks();
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("data", (data) => {
+          if (data.type === "JOIN") {
+            const cleanName = (data.name || "匿名麵包").trim().slice(0, 10);
+            const bread = BREADS.some((b) => b.emoji === data.bread) ? data.bread : "🥐";
+            players.set(conn.peer, {
+              id: conn.peer,
+              name: cleanName,
+              bread,
+              steps: 0,
+              conn,
+              finishedAt: null
+            });
+            conn.send({
+              type: "JOINED",
+              name: cleanName,
+              bread,
+              state: raceState
+            });
+            renderLanesAndRanks();
+          }
+
+          if (data.type === "MOVE" && raceState === "RACING") {
+            const p = players.get(conn.peer);
+            if (!p || p.finishedAt !== null) return;
+
+            const delta = data.dir === "BACK" ? -1 : 1;
+            p.steps = Math.max(0, Math.min(GOAL_STEPS, p.steps + delta));
+
+            if (p.steps >= GOAL_STEPS && p.finishedAt === null) {
+              p.finishedAt = (Date.now() - raceStartTime) / 1000;
+            }
+
+            renderLanesAndRanks();
+
+            const allFinished = players.size > 0 && Array.from(players.values()).every((pl) => pl.finishedAt !== null);
+            if (allFinished) {
+              finishRace("所有麵包都衝過終點線了！");
+            }
+          }
+        });
+
+        conn.on("close", () => {
+          players.delete(conn.peer);
+          renderLanesAndRanks();
+        });
+      });
+
+      peer.on("error", (err) => {
+        document.getElementById("host-status").textContent = `連線錯誤：${err.type}`;
+      });
+
+      document.getElementById("start-race-btn").addEventListener("click", () => {
+        if (players.size === 0) return;
+        raceState = "RACING";
+        raceStartTime = Date.now();
+        leaderboardBox.classList.add("hidden");
+        document.getElementById("start-race-btn").disabled = true;
+        document.getElementById("host-status").textContent = "比賽進行中！30 秒內衝向終點！";
+
+        broadcast({ type: "RACE_START" });
+
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          const elapsed = (Date.now() - raceStartTime) / 1000;
+          const remaining = Math.max(0, RACE_DURATION_SEC - elapsed);
+          timerDisplay.textContent = `${remaining.toFixed(1)}s`;
+
+          if (remaining <= 5) {
+            timerDisplay.classList.add("urgent");
+          }
+
+          broadcast({ type: "TIME_TICK", remaining: remaining.toFixed(1) });
+
+          if (remaining <= 0) {
+            timerDisplay.textContent = "0.0s";
+            finishRace("⏰ 30 秒時間到！比賽結束！");
+          }
+        }, 100);
+      });
+
+      document.getElementById("reset-race-btn").addEventListener("click", () => {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        raceState = "WAITING";
+        raceStartTime = 0;
+        timerDisplay.textContent = `${RACE_DURATION_SEC.toFixed(1)}s`;
+        timerDisplay.classList.remove("urgent");
+        leaderboardBox.classList.add("hidden");
+
+        players.forEach((p) => {
+          p.steps = 0;
+          p.finishedAt = null;
+        });
+
+        document.getElementById("host-status").textContent = "已重置賽道，等待開始下一局";
+        renderLanesAndRanks();
+        broadcast({ type: "RACE_RESET" });
+      });
+    }
+
+    // ==========================================
+    // 玩家操作端邏輯（手機觸控＋電腦鍵盤）
+    // ==========================================
+    document.getElementById("join-player-btn").addEventListener("click", () => {
+      showView(playerView);
+    });
+
+    // 在輸入框按 Enter 也能直接送出加入
+    document.getElementById("nickname-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        document.getElementById("connect-btn").click();
+      }
+    });
+
+    document.getElementById("connect-btn").addEventListener("click", () => {
+      const code = document.getElementById("room-input").value.trim().toUpperCase();
+      const nickname = document.getElementById("nickname-input").value.trim() || "麵包選手";
+
+      if (code.length < 4) {
+        alert("請輸入 4 碼房間代碼");
+        return;
+      }
+
+      if (cleanupPlayerListeners) cleanupPlayerListeners();
+      if (peer) peer.destroy();
+      peer = new Peer();
+
+      const btn = document.getElementById("connect-btn");
+      btn.disabled = true;
+      btn.textContent = "連線中...";
+
+      let canMove = false;
+      let lastTapTime = 0;
+      let hostConn = null;
+
+      const forwardBtn = document.getElementById("forward-btn");
+      const backwardBtn = document.getElementById("backward-btn");
+      const hintEl = document.getElementById("controller-hint");
+      const stepDisplay = document.getElementById("player-step-display");
+      const rankBadge = document.getElementById("player-rank-badge");
+      const timeDisplay = document.getElementById("player-time-display");
+
+      function setControlsEnabled(enabled) {
+        canMove = enabled;
+        forwardBtn.disabled = !enabled;
+        backwardBtn.disabled = !enabled;
+      }
+
+      function sendMove(dir) {
+        if (!canMove || !hostConn || !hostConn.open) return;
+        const now = Date.now();
+        // 防連點保護：最低間隔 90ms（每秒最多約 11 步）
+        if (now - lastTapTime < 90) return;
+        lastTapTime = now;
+
+        hostConn.send({ type: "MOVE", dir });
+      }
+
+      // 1. 觸控與滑鼠點擊操作
+      const onForwardPointer = (e) => {
+        e.preventDefault();
+        sendMove("FWD");
+      };
+      const onBackwardPointer = (e) => {
+        e.preventDefault();
+        sendMove("BACK");
+      };
+
+      forwardBtn.addEventListener("pointerdown", onForwardPointer);
+      backwardBtn.addEventListener("pointerdown", onBackwardPointer);
+
+      // 2. 電腦鍵盤操作（支援 空白鍵 / 方向鍵 / A D 鍵，並防止長按連發）
+      const onKeyDown = (e) => {
+        if (!canMove || e.repeat) return;
+
+        if (e.code === "Space" || e.code === "ArrowRight" || e.code === "KeyD") {
+          e.preventDefault();
+          forwardBtn.classList.add("key-active");
+          sendMove("FWD");
+        } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          e.preventDefault();
+          backwardBtn.classList.add("key-active");
+          sendMove("BACK");
+        }
+      };
+
+      const onKeyUp = (e) => {
+        if (e.code === "Space" || e.code === "ArrowRight" || e.code === "KeyD") {
+          forwardBtn.classList.remove("key-active");
+        } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          backwardBtn.classList.remove("key-active");
+        }
+      };
+
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+
+      cleanupPlayerListeners = () => {
+        forwardBtn.removeEventListener("pointerdown", onForwardPointer);
+        backwardBtn.removeEventListener("pointerdown", onBackwardPointer);
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+      };
+
+      peer.on("open", () => {
+        hostConn = peer.connect(PREFIX + code);
+
+        hostConn.on("open", () => {
+          hostConn.send({
+            type: "JOIN",
+            name: nickname,
+            bread: selectedBread
+          });
+        });
+
+        hostConn.on("data", (data) => {
+          if (data.type === "JOINED") {
+            document.getElementById("join-form").classList.add("hidden");
+            document.getElementById("controller-area").classList.remove("hidden");
+            document.getElementById("player-identity").textContent = `${data.bread} ${data.name}`;
+            stepDisplay.textContent = `進度：0 / ${GOAL_STEPS} 步`;
+            timeDisplay.textContent = `剩餘：${RACE_DURATION_SEC.toFixed(1)}s`;
+            setControlsEnabled(data.state === "RACING");
+            hintEl.style.color = "#a8a29e";
+            hintEl.textContent = data.state === "RACING"
+              ? "比賽進行中！點擊按鈕或按空白鍵／→ 衝刺！"
+              : "已加入！等待主持人開始 30 秒倒數...";
+          }
+
+          if (data.type === "RACE_START") {
+            setControlsEnabled(true);
+            hintEl.style.color = "#22c55e";
+            hintEl.textContent = "開始！手機狂點按鈕，或電腦連按 空白鍵／→ 衝刺！";
+          }
+
+          if (data.type === "TIME_TICK") {
+            timeDisplay.textContent = `剩餘：${data.remaining}s`;
+          }
+
+          if (data.type === "SYNC_STATUS") {
+            stepDisplay.textContent = `進度：${data.steps} / ${GOAL_STEPS} 步`;
+            rankBadge.textContent = `目前排名：#${data.rank} / ${data.total}`;
+            if (data.finished) {
+              setControlsEnabled(false);
+              hintEl.style.color = "#f59e0b";
+              hintEl.textContent = "🎉 你已抵達終點！等待其他麵包完成...";
+            }
+          }
+
+          if (data.type === "RACE_OVER") {
+            setControlsEnabled(false);
+            hintEl.style.color = "#38bdf8";
+            hintEl.textContent = "⏰ 時間到！請看大螢幕最終排行榜！";
+          }
+
+          if (data.type === "RACE_RESET") {
+            setControlsEnabled(false);
+            stepDisplay.textContent = `進度：0 / ${GOAL_STEPS} 步`;
+            timeDisplay.textContent = `剩餘：${RACE_DURATION_SEC.toFixed(1)}s`;
+            hintEl.style.color = "#a8a29e";
+            hintEl.textContent = "賽道已重置，等待下一場比賽...";
+          }
+        });
+
+        hostConn.on("close", () => {
+          setControlsEnabled(false);
+          hintEl.style.color = "#ef4444";
+          hintEl.textContent = "與主畫面斷線了";
+        });
+      });
+
+      peer.on("error", () => {
+        btn.disabled = false;
+        btn.textContent = "加入賽道";
+        alert("找不到房間或連線失敗，請確認房間代碼與網路狀態。");
+      });
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
